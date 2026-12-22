@@ -34,7 +34,7 @@
     "test": "jest --coverage",
     "test:watch": "jest --watch",
     "test:debug": "node --inspect-brk=9229 node_modules/.bin/jest -i",
-    "release": "release-it"
+    "release": "yarn build && release-it"
   },
   "dependencies": {
     "buffer": "^6.0.3",
@@ -63,7 +63,7 @@
   },
   "release-it": {
     "git": {
-      "commitMessage": "chore: release ${version}",
+      "commitMessage": "release ${version}",
       "tagName": "v${version}"
     },
     "npm": {
@@ -74,7 +74,8 @@
     },
     "plugins": {
       "@release-it/conventional-changelog": {
-        "preset": "angular"
+        "preset": "angular",
+        "ignoreRecommendedBump": true
       }
     }
   },

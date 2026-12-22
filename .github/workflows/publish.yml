@@ -1,7 +1,7 @@
 name: Publish to NPM
 
 # Publica no npm quando uma tag de versão é empurrada. Quem cria a tag é o
-# release-on-merge.yml, via release-it.
+# `yarn release` (release-it), rodado na máquina de quem faz o release.
 #
 # Autenticação por OIDC (trusted publishing), sem token de npm guardado. O npm
 # só aceita depois de configurar o trusted publisher em npmjs.com → pacote →

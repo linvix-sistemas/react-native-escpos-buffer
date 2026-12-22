@@ -9,7 +9,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+ssh://git@github.com/linvix-sistemas/react-native-escpos-buffer.git"
+    "url": "git+https://github.com/linvix-sistemas/react-native-escpos-buffer.git"
   },
   "homepage": "https://github.com/linvix-sistemas/react-native-escpos-buffer#readme",
   "bugs": {
@@ -34,8 +34,7 @@
     "test": "jest --coverage",
     "test:watch": "jest --watch",
     "test:debug": "node --inspect-brk=9229 node_modules/.bin/jest -i",
-    "release": "yarn build && release-it && yarn publish",
-    "publish": "yarn npm publish --access public"
+    "release": "release-it"
   },
   "dependencies": {
     "buffer": "^6.0.3",
@@ -64,7 +63,7 @@
   },
   "release-it": {
     "git": {
-      "commitMessage": "release ${version}",
+      "commitMessage": "chore: release ${version}",
       "tagName": "v${version}"
     },
     "npm": {
@@ -75,8 +74,7 @@
     },
     "plugins": {
       "@release-it/conventional-changelog": {
-        "preset": "angular",
-        "ignoreRecommendedBump": true
+        "preset": "angular"
       }
     }
   },

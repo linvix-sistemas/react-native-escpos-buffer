@@ -1,0 +1,81 @@
+name: Release on pull request merge
+
+# Versiona e cria a tag quando uma PR é mesclada na main.
+#
+# Não publica: o release-it está com `npm.publish: false` no package.json. Quem
+# publica é o publish.yml, disparado pela tag que este workflow empurra.
+#
+# O token é do GitHub App de release da organização por dois motivos: ele está
+# na lista de bypass do ruleset da main, e a tag criada por ele dispara o
+# publish.yml (tag criada com o GITHUB_TOKEN não dispara outro workflow).
+#
+# Este repositório é público e não recebe os secrets da organização, que são
+# só para os privados. RELEASE_BOT_APP_ID (variable) e RELEASE_BOT_PRIVATE_KEY
+# (secret) precisam existir no próprio repositório.
+#
+# PR vinda de fork roda sem secrets: depois de mesclar uma, dispare este
+# workflow manualmente na main.
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [closed]
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # O .yarnrc.yml não é versionado, e o padrão do Yarn 4 seria o Plug'n'Play.
+  YARN_NODE_LINKER: node-modules
+
+jobs:
+  release:
+    if: github.event.pull_request.merged == true && github.event.pull_request.base.ref == 'main' || github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/create-github-app-token@v2
+        id: app
+        with:
+          app-id: ${{ vars.RELEASE_BOT_APP_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+
+      # fetch-depth: 0 é necessário: o release-it lê as tags e o histórico de
+      # commits para decidir o próximo número.
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          token: ${{ steps.app.outputs.token }}
+          ref: main
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # Usa o Yarn da versão declarada em packageManager.
+      - name: Ativa o Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      # Confere antes de criar a tag: falhar aqui não deixa versão pela metade.
+      - name: Lint
+        run: yarn lint
+
+      - name: Build package
+        run: yarn build
+
+      - name: Configure Git
+        run: |
+          git config user.name  "linvix-release-bot[bot]"
+          git config user.email "${{ vars.RELEASE_BOT_APP_ID }}+linvix-release-bot[bot]@users.noreply.github.com"
+
+      - name: Release
+        env:
+          GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+        run: yarn release --ci

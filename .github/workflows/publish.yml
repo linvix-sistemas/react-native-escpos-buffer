@@ -1,0 +1,87 @@
+name: Publish to NPM
+
+# Publica no npm quando uma tag de versão é empurrada. Quem cria a tag é o
+# `yarn release` (release-it), rodado na máquina de quem faz o release.
+#
+# Autenticação por OIDC (trusted publishing), sem token de npm guardado. O npm
+# só aceita depois de configurar o trusted publisher em npmjs.com → pacote →
+# Settings → Trusted Publisher → GitHub Actions:
+#
+#   Organization: linvix-sistemas
+#   Repository: react-native-escpos-buffer
+#   Workflow filename: publish.yml
+#   Environment: (vazio)
+on:
+  push:
+    tags:
+      # Estável (v1.4.0) e prerelease (v1.4.0-beta.1). O sufixo decide a
+      # dist-tag mais abaixo, então prerelease nunca vira `latest`.
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # Obrigatório para a autenticação OIDC
+
+env:
+  # O .yarnrc.yml não é versionado, e o padrão do Yarn 4 seria o Plug'n'Play.
+  YARN_NODE_LINKER: node-modules
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+
+      # O trusted publishing exige npm >= 11.5.1, e o Node 22 traz o npm 10.
+      - name: Atualiza o npm para versão com suporte a OIDC
+        run: npm install --global npm@^11.5.1
+
+      - name: Ativa o Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      # Versão publicada no npm não pode ser corrigida depois, então a tag tem
+      # que bater com o package.json.
+      - name: Confere se a tag corresponde ao package.json
+        id: version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="${GITHUB_REF_NAME#v}"
+
+          if [ "$VERSION" != "$TAG" ]; then
+            echo "::error::A tag $GITHUB_REF_NAME não corresponde à versão $VERSION do package.json."
+            exit 1
+          fi
+
+          case "$VERSION" in
+            *-*)
+              SUFFIX="${VERSION#*-}"
+              DIST_TAG="${SUFFIX%%.*}"
+              ;;
+            *)
+              DIST_TAG="latest"
+              ;;
+          esac
+
+          echo "dist_tag=$DIST_TAG" >> "$GITHUB_OUTPUT"
+          echo "Publicando $VERSION sob a dist-tag $DIST_TAG"
+
+      - name: Build package
+        run: yarn build
+
+      - name: Publish package
+        run: npm publish --access public --tag ${{ steps.version.outputs.dist_tag }}
